@@ -6,9 +6,11 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * The CV of a karriere application, kept in the database so a failed mail can
- * be resent with it after any deploy. Its own table keeps the blob out of the
- * admin inquiry listing; the row goes away together with the inquiry.
+ * The CV of a karriere application, kept in the database only until its mail
+ * went out, so a failed mail can be resent with it after any deploy.
+ * InquiryNotifier removes the row once a send succeeds; otherwise it goes away
+ * together with the inquiry. Its own table keeps the blob out of the admin
+ * inquiry listing.
  */
 #[ORM\Entity]
 class InquiryCv

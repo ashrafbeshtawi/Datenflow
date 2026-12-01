@@ -26,15 +26,25 @@ class InquiryNotifier
     ) {
     }
 
-    /** @return bool whether every mail went out */
+    /**
+     * A stored CV is only kept for a resend: once the mail went out it is
+     * removed in the same flush, so applicant CVs don't pile up in the
+     * database and its backups.
+     *
+     * @return bool whether every mail went out
+     */
     public function notify(Inquiry $inquiry, string $lang = 'de'): bool
     {
         try {
             $meetLink = $inquiry->getCallType() === 'video'
                 ? $this->em->find(Setting::class, Setting::MEET_LINK)?->getValue()
                 : null;
-            $this->mailer->send($inquiry, $this->em->find(InquiryCv::class, $inquiry->getId()), $lang, $meetLink);
+            $cv = $this->em->find(InquiryCv::class, $inquiry->getId());
+            $this->mailer->send($inquiry, $cv, $lang, $meetLink);
             $inquiry->setMailSent(true);
+            if ($cv !== null) {
+                $this->em->remove($cv);
+            }
         } catch (Throwable $e) {
             $this->logger->error('Inquiry mail failed', ['type' => $inquiry->getType(), 'inquiry' => $inquiry->getId(), 'error' => $e->getMessage()]);
             $inquiry->setMailSent(false);
