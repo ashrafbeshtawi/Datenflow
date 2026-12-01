@@ -297,6 +297,10 @@ class InquiryFormsTest extends WebTestCase
         self::assertSame('lebenslauf.pdf', $inquiry->getPayload()['cv_datei']);
         self::assertSame('lebenslauf.pdf', $mail->getAttachments()[0]->getFilename());
         self::assertTrue($inquiry->isMailSent());
+
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $em->clear();
+        self::assertNull($em->find(InquiryCv::class, $inquiry->getId()), 'CV must be deleted once the mail went out');
     }
 
     public function testKarriereRejectsWrongCvType(): void

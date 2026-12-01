@@ -305,8 +305,19 @@ class AdminTest extends WebTestCase
 
         $this->em()->clear();
         self::assertTrue($this->em()->find(Inquiry::class, $id)->isMailSent(), 'flag clears after a successful resend');
+        self::assertNull($this->em()->find(InquiryCv::class, $id), 'the stored CV is deleted once the resend went out');
+    }
 
-        // Deleting the application takes the stored CV with it.
+    public function testDeletingAnUnsentApplicationTakesTheStoredCvWithIt(): void
+    {
+        $client = $this->adminClient();
+        $inquiry = new Inquiry('karriere', 'Delete Test', uniqid('cvdelete-').'@example.com', 'Hallo', ['cv_datei' => 'lebenslauf.pdf']);
+        $inquiry->setMailSent(false);
+        $this->em()->persist($inquiry);
+        $this->em()->persist(new InquiryCv($inquiry, 'lebenslauf.pdf', '%PDF-1.4 fake'));
+        $this->em()->flush();
+        $id = $inquiry->getId();
+
         $client->request('POST', '/admin/inquiry/'.$id.'/delete', ['_token' => $this->csrfToken($client)]);
         self::assertResponseRedirects();
         $this->em()->clear();
