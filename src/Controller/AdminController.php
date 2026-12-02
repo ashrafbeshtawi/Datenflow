@@ -28,6 +28,9 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/admin')]
 class AdminController extends AbstractController
 {
+    /** Rows loaded for the messages and history lists each. */
+    private const LIST_LIMIT = 300;
+
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly InquiryMailer $mailer,
@@ -87,10 +90,9 @@ class AdminController extends AbstractController
     #[Route('', name: 'admin', methods: ['GET'])]
     public function showDashboard(Request $request): Response
     {
-        $all = $this->em->getRepository(Inquiry::class)->findBy([], ['createdAt' => 'DESC'], 300);
         $grid = $this->slots->buildWeekGrid(null);
 
-        return $this->render('admin/dashboard.html.twig', $this->buildBaseContext() + $this->partitionInquiries($all, $this->slots->getCurrentTime()) + [
+        return $this->render('admin/dashboard.html.twig', $this->buildBaseContext() + $this->loadInquiries($this->slots->getCurrentTime()) + [
             'free_slots' => count(array_keys($grid['slots'], 'free', true)),
             'free_week' => $grid['weekStart'],
             'rules' => $this->loadRulesByWeekday(),
@@ -289,20 +291,35 @@ class AdminController extends AbstractController
      * Upcoming confirmed appointments (bookings + blocks), soonest first;
      * messages have no slot; everything else is history.
      *
-     * @param Inquiry[] $all
+     * Upcoming has no limit: day blocks add ~16 rows per day, and a booking that
+     * fell out of a shared "newest N" window would vanish from the admin while
+     * the customer still expects the call. Messages and history stay capped.
+     *
      * @return array{upcoming: Inquiry[], messages: Inquiry[], history: Inquiry[]}
      */
-    private function partitionInquiries(array $all, DateTimeImmutable $now): array
+    private function loadInquiries(DateTimeImmutable $now): array
     {
-        $upcoming = array_filter($all, fn (Inquiry $i) => $i->getStartsAt() !== null
-            && $i->getStartsAt() >= $now && $i->getStatus() === Inquiry::STATUS_CONFIRMED);
-        usort($upcoming, fn (Inquiry $a, Inquiry $b) => $a->getStartsAt() <=> $b->getStartsAt());
+        $query = fn () => $this->em->getRepository(Inquiry::class)->createQueryBuilder('i');
 
         return [
-            'upcoming' => $upcoming,
-            'messages' => array_filter($all, fn (Inquiry $i) => $i->getStartsAt() === null),
-            'history' => array_filter($all, fn (Inquiry $i) => $i->getStartsAt() !== null
-                && ($i->getStartsAt() < $now || $i->getStatus() !== Inquiry::STATUS_CONFIRMED)),
+            'upcoming' => $query()
+                ->where('i.startsAt IS NOT NULL AND i.startsAt >= :now AND i.status = :confirmed')
+                ->setParameter('now', $now)
+                ->setParameter('confirmed', Inquiry::STATUS_CONFIRMED)
+                ->orderBy('i.startsAt', 'ASC')
+                ->getQuery()->getResult(),
+            'messages' => $query()
+                ->where('i.startsAt IS NULL')
+                ->orderBy('i.createdAt', 'DESC')
+                ->setMaxResults(self::LIST_LIMIT)
+                ->getQuery()->getResult(),
+            'history' => $query()
+                ->where('i.startsAt IS NOT NULL AND (i.startsAt < :now OR i.status <> :confirmed)')
+                ->setParameter('now', $now)
+                ->setParameter('confirmed', Inquiry::STATUS_CONFIRMED)
+                ->orderBy('i.createdAt', 'DESC')
+                ->setMaxResults(self::LIST_LIMIT)
+                ->getQuery()->getResult(),
         ];
     }
 
