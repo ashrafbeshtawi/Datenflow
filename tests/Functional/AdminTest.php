@@ -133,6 +133,41 @@ class AdminTest extends WebTestCase
         self::assertStringContainsString($at->format('H:i'), $row->text(), 'admin must show the slot at its booked wall-clock time');
     }
 
+    /**
+     * Day blocks add one row per slot, so a booking made before a long block must
+     * not drop out of "Kommende Termine" behind more than 300 newer rows.
+     */
+    public function testUpcomingBookingStaysVisibleBehindMoreThan300NewerRows(): void
+    {
+        $client = $this->adminClient();
+        [, $booking] = $this->bookFreeSlot('video');
+        $this->em()->createQuery('UPDATE '.Inquiry::class.' i SET i.createdAt = :old WHERE i.id = :id')
+            ->setParameter('old', new \DateTimeImmutable('-1 day'))
+            ->setParameter('id', $booking->getId())
+            ->execute();
+
+        $prefix = uniqid('flood-');
+        try {
+            for ($n = 0; $n < 301; ++$n) {
+                $this->em()->persist(new Inquiry('karriere', 'Flood Test', $prefix.'-'.$n.'@example.com', 'Hallo'));
+            }
+            $this->em()->flush();
+            $this->em()->clear();
+
+            $crawler = $client->request('GET', '/admin');
+
+            self::assertResponseIsSuccessful();
+            $row = $crawler->filter('#admin-upcoming tr')
+                ->reduce(fn ($node) => str_contains($node->text(), $booking->getEmail()));
+            self::assertCount(1, $row, 'older booking must stay under Kommende Termine');
+            self::assertSelectorTextContains('#admin-messages', $prefix.'-300@example.com');
+        } finally {
+            $this->em()->createQuery('DELETE FROM '.Inquiry::class.' i WHERE i.email LIKE :prefix')
+                ->setParameter('prefix', $prefix.'-%')
+                ->execute();
+        }
+    }
+
     public function testCancelBookingMailsBothPartiesAndFreesTheSlot(): void
     {
         $client = $this->adminClient();
