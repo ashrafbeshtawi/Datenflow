@@ -160,7 +160,7 @@ class AdminTest extends WebTestCase
             $row = $crawler->filter('#admin-upcoming tr')
                 ->reduce(fn ($node) => str_contains($node->text(), $booking->getEmail()));
             self::assertCount(1, $row, 'older booking must stay under Kommende Termine');
-            self::assertSelectorTextContains('#admin-messages', $prefix.'-300@example.com');
+            self::assertCount(300, $crawler->filter('#admin-messages tbody tr'), 'messages stay capped at 300 rows');
         } finally {
             $this->em()->createQuery('DELETE FROM '.Inquiry::class.' i WHERE i.email LIKE :prefix')
                 ->setParameter('prefix', $prefix.'-%')
