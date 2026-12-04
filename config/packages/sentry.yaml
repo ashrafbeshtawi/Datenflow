@@ -1,0 +1,8 @@
+# Error reporting to GlitchTip (Sentry-compatible).
+# SENTRY_DSN unset or empty: the SDK stays inert and sends nothing, so local
+# dev, tests and the standalone compose stack need no extra setup.
+sentry:
+    dsn: '%env(default::SENTRY_DSN)%'
+    register_error_listener: true
+    options:
+        environment: '%kernel.environment%'
