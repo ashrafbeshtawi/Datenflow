@@ -47,6 +47,11 @@ vendor/bin/phpunit --testsuite Unit,Functional
 vendor/bin/phpunit --testsuite E2E
 ```
 
+## Error reporting
+
+`SENTRY_DSN=<dsn>` in .env — send unhandled exceptions to GlitchTip (empty or unset = off)
+`php bin/console sentry:test` — send a test event to the configured DSN
+
 ## Admin
 
 `open http://localhost:8080/admin` — admin panel (form login, credentials = `ADMIN_USER` / `ADMIN_PASSWORD` from .env)
