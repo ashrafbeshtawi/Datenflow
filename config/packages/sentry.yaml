@@ -6,3 +6,9 @@ sentry:
     register_error_listener: true
     options:
         environment: '%kernel.environment%'
+        # Never attach request bodies: booking/contact forms carry name, email,
+        # phone and message (and login the admin password), and GlitchTip is out
+        # of reach of the inquiry auto-purge. The legacy default ('medium')
+        # would send them on any unhandled exception during a POST.
+        max_request_body_size: 'none'
+        send_default_pii: false

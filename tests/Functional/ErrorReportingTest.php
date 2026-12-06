@@ -55,6 +55,16 @@ class ErrorReportingTest extends KernelTestCase
         self::assertSame('test', $client->getOptions()->getEnvironment());
     }
 
+    public function testRequestBodiesAndPiiAreNeverSent(): void
+    {
+        self::bootKernel();
+        $options = static::getContainer()->get(HubInterface::class)->getClient()?->getOptions();
+
+        self::assertNotNull($options);
+        self::assertSame('none', $options->getMaxRequestBodySize(), 'form bodies (inquiries, admin password) must stay out of GlitchTip');
+        self::assertFalse($options->shouldSendDefaultPii());
+    }
+
     private function bootedDsn(): ?string
     {
         self::bootKernel();
