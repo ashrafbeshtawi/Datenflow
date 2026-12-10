@@ -199,8 +199,6 @@ class InquiryMailer
         // startsAt is naive Europe/Berlin wall-clock time; pin the zone before converting.
         $start = new \DateTimeImmutable($inquiry->getStartsAt()->format('Y-m-d H:i'), new \DateTimeZone(SlotFinder::TZ));
         $stamp = fn (\DateTimeImmutable $d) => $d->setTimezone($utc)->format('Ymd\THis\Z');
-        $esc = fn (string $v) => addcslashes($v, ',;\\');
-
         $ics = implode("\r\n", array_filter([
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
@@ -212,8 +210,8 @@ class InquiryMailer
             'DTSTAMP:'.$stamp(new \DateTimeImmutable()),
             'DTSTART:'.$stamp($start),
             'DTEND:'.$stamp($start->modify('+'.SlotFinder::SLOT_MINUTES.' minutes')),
-            'SUMMARY:'.$esc('Erstgespräch Datenflow: '.$inquiry->getName()),
-            'LOCATION:'.$esc($meetLink ?? 'Telefon'),
+            'SUMMARY:'.$this->escapeIcsText('Erstgespräch Datenflow: '.$inquiry->getName()),
+            'LOCATION:'.$this->escapeIcsText($meetLink ?? 'Telefon'),
             $meetLink !== null ? 'URL:'.$meetLink : null,
             'ORGANIZER;CN=Datenflow:mailto:'.$this->toContact,
             'ATTENDEE;RSVP=TRUE:mailto:'.$inquiry->getEmail(),
@@ -226,6 +224,17 @@ class InquiryMailer
         $part->getHeaders()->addParameterizedHeader('Content-Type', 'text/calendar', ['method' => 'REQUEST', 'charset' => 'utf-8']);
 
         return $part;
+    }
+
+    /**
+     * RFC 5545 TEXT value: escapes \ , ; and turns line breaks into a literal \n,
+     * so user input can never start a property line of its own in the invite.
+     */
+    private function escapeIcsText(string $value): string
+    {
+        $escaped = str_replace(["\r\n", "\r", "\n"], '\n', addcslashes($value, ',;\\'));
+
+        return preg_replace('/[\x00-\x1F\x7F]/', '', $escaped);
     }
 
     /** Meet link for video calls, the client's phone number otherwise. */
