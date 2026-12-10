@@ -1,0 +1,14 @@
+# Error reporting to GlitchTip (Sentry-compatible).
+# SENTRY_DSN unset or empty: the SDK stays inert and sends nothing, so local
+# dev, tests and the standalone compose stack need no extra setup.
+sentry:
+    dsn: '%env(default::SENTRY_DSN)%'
+    register_error_listener: true
+    options:
+        environment: '%kernel.environment%'
+        # Never attach request bodies: booking/contact forms carry name, email,
+        # phone and message (and login the admin password), and GlitchTip is out
+        # of reach of the inquiry auto-purge. The legacy default ('medium')
+        # would send them on any unhandled exception during a POST.
+        max_request_body_size: 'none'
+        send_default_pii: false
