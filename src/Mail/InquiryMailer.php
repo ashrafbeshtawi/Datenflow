@@ -191,7 +191,7 @@ class InquiryMailer
             addcslashes($v, ',;\\'),
         );
 
-        $ics = implode("\r\n", array_map(self::foldIcsLine(...), array_filter([
+        $ics = implode("\r\n", array_map($this->foldIcsLine(...), array_filter([
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
             'PRODID:-//Datenflow//Booking//DE',
@@ -219,7 +219,7 @@ class InquiryMailer
     }
 
     /** RFC 5545 folding: at most 75 octets per line, continuation lines start with a space. */
-    private static function foldIcsLine(string $line): string
+    private function foldIcsLine(string $line): string
     {
         $folded = '';
         $octets = 0;
